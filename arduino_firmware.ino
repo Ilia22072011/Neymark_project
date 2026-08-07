@@ -27,7 +27,6 @@ void sendLine(const char* msg) {
 char espCommandBuffer[COMMAND_BUFFER_SIZE];
 uint8_t espCommandLength = 0;
 
-// Предварительное объявление функции (чтобы компилятор знал о ней заранее)
 void processCommand(char* cmd); 
 
 void readCommands(Stream &stream, char *buffer, uint8_t &length) {
@@ -46,7 +45,7 @@ void readCommands(Stream &stream, char *buffer, uint8_t &length) {
       sendLine("ERR LINE_TOO_LONG");
     }
   }
-} // <- Скорее всего, у тебя потерялась именно эта скобка!
+}
 
 void readEspCommands() {
   readCommands(espSerial, espCommandBuffer, espCommandLength);
@@ -165,10 +164,12 @@ void turn(bool left = true) {
       read_sens();
       delay(1);
     }
-    // while (!is_black_r) {
-    //   read_sens();
-    //   delay(1);
-    // }
+    while (!is_black_r) {
+      read_sens();
+      delay(1);
+    }
+    motor_run(speed, -speed);
+    delay(200);
 
   } else {
     motor_run(speed, -speed);
@@ -177,10 +178,12 @@ void turn(bool left = true) {
       read_sens();
       delay(1);
     }
-    // while (!is_black_l) {
-    //   read_sens();
-    //   delay(1);
-    // }
+    while (!is_black_l) {
+      read_sens();
+      delay(1);
+    }
+    motor_run(-speed, speed);
+    delay(200);
   }
   motor_run(0, 0);
 }
@@ -216,11 +219,13 @@ void stop_bot() {
 }
 
 void to_next_intersection() {
-  turn(false);
+  motor_run(speed, speed);
+  delay(200);
+  turn(true);
   run_int(1); 
   motor_run(speed, speed);
   delay(300);
-  turn(true);
+  turn(false);
   delay(100);
   motor_run(-speed, -speed);
   delay(400);
@@ -228,8 +233,7 @@ void to_next_intersection() {
 }
 
 void processCommand(char* cmd) {
-  // Печатаем пришедшую команду в USB, чтобы видеть её на ПК
-  Serial.print("--- ПРИШЛА КОМАНДА: ");
+  Serial.print("CMD: ");
   Serial.println(cmd);
 
   if (strcmp(cmd, "FWD") == 0) {
@@ -302,7 +306,6 @@ void loop() {
   
   read_sens();
   
-  // Чтение команд от ESP32
   readEspCommands(); 
   
   delay(1);

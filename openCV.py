@@ -4,13 +4,12 @@ import json
 import os
 import socket
 import urllib.request
-import threading # ДОБАВЛЕНО: для параллельного авто-режима
-import time      # ДОБАВЛЕНО: для задержек
+import threading
+import time
 
 CONFIG_FILE = 'hsv_config.json'
 STREAM_URL = 'http://192.168.4.1/stream'
 
-# --- ДОБАВЛЕНЫ ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ---
 auto_mode = False
 current_cubes = 0
 
@@ -25,108 +24,90 @@ def load_hsv_config():
             with open(CONFIG_FILE, 'r') as f:
                 config = json.load(f)
                 default_config.update(config)
-        except Exception as e:
-            print(f"Ошибка чтения файла настроек: {e}")
+        except:
+            pass
     return default_config
 
 def save_hsv_config(config):
     try:
         with open(CONFIG_FILE, 'w') as f:
             json.dump(config, f)
-    except Exception as e:
-        print(f"Ошибка сохранения настроек: {e}")
+    except:
+        pass
 
 def empty_callback(value):
     pass
 
-def build_mask(hsv: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
+def build_mask(hsv, lower, upper):
     mask = cv2.inRange(hsv, lower, upper)
     kernel = np.ones((5, 5), dtype=np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
     return mask
 
-def get_cubes_count(area: float) -> int:
+def get_cubes_count(area):
     if area < 1500:
         return 0
-    elif area < 25000:
+    elif area < 10000:
         return 1
-    elif area < 35000:
+    elif area < 20000:
         return 2
     else:
         return 3
 
-def send_command(cmd: str) -> None:
+def send_command(cmd):
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(0.5)
             s.connect(('192.168.4.1', 81))
             s.sendall((cmd + '\n').encode('utf-8'))
-        print(f"Отправлена команда: {cmd}")
-    except Exception as e:
-        print(f"Ошибка отправки {cmd}: {e}")
+    except:
+        pass
 
-# --- ДОБАВЛЕНА ФУНКЦИЯ АВТОМАТИЧЕСКОГО РЕЖИМА ---
 def auto_routine():
     global auto_mode, current_cubes
     
-    # 1. Едем до первого перекрестка
     send_command("INT")
-    time.sleep(5.0) # ВРЕМЯ НАСТРАИВАЕТСЯ: ждем, пока робот физически доедет
+    time.sleep(4.0)
     
     if not auto_mode: return
     
-    # 2. Поворот вправо
-    send_command("FWD")
-    time.sleep(0.4)
-    send_command("STOP")
-
     send_command("TR")
-    time.sleep(2.0) # ВРЕМЯ НАСТРАИВАЕТСЯ: ждем завершения поворота
+    time.sleep(2.0)
     
     if not auto_mode: return
     
-    # 3. Отъезд назад на 300 мс
     send_command("BWD")
     time.sleep(0.3)
     send_command("STOP")
     
-    # Основной цикл проверки кубиков
     while auto_mode:
-        # 4. Ждем стабилизации камеры и полной остановки
         time.sleep(1.5) 
         if not auto_mode: break
         
-        # 5. Считываем количество кубиков (из переменной, которую обновляет OpenCV)
         cubes = current_cubes
-        print(f"[АВТО] Вижу кубиков: {cubes}")
         
         if cubes == 1 or cubes == 3:
-            # Выбиваем кубик (1 сек вперед, 1 сек назад)
             send_command("FWD")
-            time.sleep(2.0)
+            time.sleep(1.0)
             send_command("BWD")
-            time.sleep(2.0)
+            time.sleep(1.0)
             send_command("STOP")
             
-            # Едем к следующему перекрестку
             send_command("NXT")
-            time.sleep(4.0) # ВРЕМЯ НАСТРАИВАЕТСЯ: время езды до след. перекрестка
+            time.sleep(4.0)
             
         elif cubes == 0 or cubes == 2:
-            # Пропускаем, едем к следующему
             send_command("NXT")
-            time.sleep(4.0) # ВРЕМЯ НАСТРАИВАЕТСЯ
+            time.sleep(4.0)
 
-def main() -> None:
+def main():
     global current_cubes, auto_mode
 
-    print("Подключение к камере ESP32...")
     try:
         stream = urllib.request.urlopen(STREAM_URL, timeout=5)
         bytes_buffer = b''
-    except Exception as e:
-        print(f"Не удалось подключиться к ESP32-CAM. Проверь Wi-Fi! Ошибка: {e}")
+    except:
         return
 
     config = load_hsv_config()
@@ -170,44 +151,36 @@ def main() -> None:
                 if contours:
                     largest_contour = max(contours, key=cv2.contourArea)
                     area = cv2.contourArea(largest_contour)
-                    current_cubes = get_cubes_count(area) # ОБНОВЛЯЕМ ГЛОБАЛЬНУЮ ПЕРЕМЕННУЮ
+                    current_cubes = get_cubes_count(area)
 
                     if current_cubes > 0:
                         x, y, width, height = cv2.boundingRect(largest_contour)
                         cv2.rectangle(frame, (x, y), (x + width, y + height), (0, 255, 255), 2)
                         cv2.putText(frame, f"CUBES: {current_cubes} (Area: {area:.0f})", (x, max(y - 10, 25)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
                 else:
-                    current_cubes = 0 # Если нет зеленого цвета
+                    current_cubes = 0
 
-                # Выводим статус режима на экран
-                mode_text = "MODE: AUTO" if auto_mode else "MODE: MANUAL"
+                mode_text = "AUTO" if auto_mode else "MANUAL"
                 color = (0, 0, 255) if auto_mode else (255, 0, 0)
                 cv2.putText(frame, mode_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
 
                 cv2.imshow("ESP32-CAM View", frame)
                 cv2.imshow("Mask", mask)
                 
-                # --- УПРАВЛЕНИЕ РЕЖИМАМИ ---
                 key = cv2.waitKey(1) & 0xFF
                 
-                if key == 27: # ESC
+                if key == 27:
                     new_config = {"h_min": h_min, "h_max": h_max, "s_min": s_min, "s_max": s_max, "v_min": v_min, "v_max": v_max}
                     save_hsv_config(new_config)
-                    print("Настройки HSV сохранены в hsv_config.json!")
                     break
                 
-                # Переключение режимов по кнопке 'M'
                 elif key == ord('m'):
                     auto_mode = not auto_mode
                     if auto_mode:
-                        print("\n--- АВТОМАТИЧЕСКИЙ РЕЖИМ ВКЛЮЧЕН ---")
-                        # Запускаем авто-алгоритм в фоновом потоке
                         threading.Thread(target=auto_routine, daemon=True).start()
                     else:
-                        print("\n--- РУЧНОЙ РЕЖИМ ВКЛЮЧЕН ---")
                         send_command("STOP")
                 
-                # Ручные команды работают ТОЛЬКО если авто-режим ВЫКЛЮЧЕН
                 elif not auto_mode:
                     if key == ord('w'):
                         send_command("FWD")

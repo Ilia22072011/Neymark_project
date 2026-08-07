@@ -37,8 +37,15 @@ Python-скрипт обрабатывает видеопоток с ESP32. С �
 
 ## 🚀 Примеры работы
 
-> `[ВСТАВИТЬ: GIF-анимации езды робота по полигону]`
-> `[ВСТАВИТЬ: Скриншоты экрана с работой алгоритма OpenCV и масками]`
+> <img width="692" height="388" alt="neymark_project (1)" src="https://github.com/user-attachments/assets/70c60875-ed5f-4a5f-8867-8986aa885c56" />
+<img width="1277" height="511" alt="Снимок экрана — 2026-08-07 в 11 57 24" src="https://github.com/user-attachments/assets/8db86c3a-41e6-4898-8597-daaa5de4153d" /><img width="4032" height="3024" alt="IMG_3824" src="https://github.com/user-attachments/assets/3dc37301-da91-4a16-9ba7-a98b34ceef8f" />
+<img width="1277" height="511" alt="Снимок экрана — 2026-08-07 в 11 58 22" src="https://github.com/user-attachments/assets/c0357761-5e6c-45f0-b6c7-a66ad388f454" /><img width="4032" height="3024" alt="IMG_3823" src="https://github.com/user-attachments/assets/b2946597-d2e6-4cb1-b391-6d41d8346fb1" />
+
+
+
+
+
+
 
 ## 🎓 Полученные навыки
 В ходе работы над проектом и прохождения интенсива были успешно изучены и применены на практике следующие технологии:
